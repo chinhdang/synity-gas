@@ -613,37 +613,38 @@ function deleteAllTriggers() {
  * Chạy từ GAS editor để test.
  */
 function testFormSubmit() {
+  // Data thật từ Google Sheet row 1 (Hồ Công Thanh)
   var sampleValues = [
-    '08/02/2026 21:35:16',                    // 0: Timestamp
-    'Hồ Công Thanh',                           // 1: Họ tên
-    'gieomamxanhtoancau@gmail.com',            // 2: Email
-    '0981986397',                              // 3: Phone
-    'https://www.facebook.com/rungvephoF2C',   // 4: Facebook
-    'Chủ sở hữu',                              // 5: Vai trò
-    'Được giới thiệu',                         // 6: Source
-    'Cty CP Gieo Mầm Xanh Toàn Cầu',          // 7: Tên DN
-    '3703174686',                              // 8: MST
-    'https://www.gieomamxanh.org/',            // 9: Website cty
-    '6 - 50',                                  // 10: Nhân sự
-    'Giáo dục - Đào tạo',                      // 11: Ngành
-    '20',                                      // 12: Doanh thu
-    'Quản lý KH rời rạc, thiếu đồng bộ',      // 13: Khó khăn
-    'Tự động hóa DN',                          // 14: Vấn đề cấp bách
-    'GG Drive, Zalo',                          // 15: Tools
-    '',                                        // 16: Hài lòng
-    'Chưa đồng bộ',                            // 17: Chưa hài lòng
-    'Dùng Bitrix, bán hàng qua web',           // 18: Mong muốn
-    'Kinh nghiệm thực tế',                     // 19: Tiêu chí
-    'Full hệ thống',                           // 20: Giải pháp SYNITY
-    'Quản trị tổng thể',                       // 21: Nhóm GP
-    'Sales, Marketing, CSKH, Vận hành',        // 22: Bộ phận
-    'Chưa có quy trình rõ ràng',               // 23: Có SOP
-    'Rất sẵn sàng',                            // 24: Sẵn sàng
-    'Mở rộng quy mô, kiểm soát chi phí',      // 25: Kỳ vọng
-    'Tự động hóa, hiệu quả vận hành',         // 26: Mục tiêu
-    '', '', '', '',                             // 27-30: CRM
-    '', '', '', '',                             // 31-34: Tasks
-    ''                                         // 35: Sales SOP
+    '08/02/2026 21:35:16',                                         // 0: Timestamp
+    'Hồ Công Thanh',                                                // 1: Họ tên
+    'gieomamxanhtoancau@gmail.com',                                 // 2: Email
+    '0981986397',                                                   // 3: Phone
+    'https://www.facebook.com/rungvephoF2C\nhttps://www.facebook.com/gieomamxanhtoancau/', // 4: Facebook
+    'Chủ sở hữu',                                                   // 5: Vai trò
+    'Được giới thiệu',                                              // 6: Source
+    'Cty CP Gieo Mầm Xanh Toàn Cầu',                               // 7: Tên DN
+    '3703174686',                                                   // 8: MST
+    'https://www.gieomamxanh.org/',                                 // 9: Website cty
+    '6 - 50',                                                       // 10: Nhân sự
+    'Giáo dục - Đào tạo',                                           // 11: Ngành
+    '20',                                                           // 12: Doanh thu
+    'Quản lý khách hàng rời rạc, Khó theo dõi hiệu suất nhân sự, Quy trình làm việc thiếu đồng bộ, Phối hợp giữa các phòng ban chưa hiệu quả', // 13: Khó khăn
+    'Tự động hóa DN và làm việc trên không gian mạng',             // 14: Vấn đề cấp bách
+    'Chưa',                                                         // 15: Tools
+    'Đang sữ dụng GG Driver, Zalo',                                 // 16: Hài lòng
+    'Vận hành DN chưa đồng bộ, chưa tự động trong báo cáo và bán hàng', // 17: Chưa hài lòng
+    'Sữ dụng không gian mạng như Bitrix, bán hàng qua web, trích quỹ trồng rừng và cấp chứng nhận cho khách hàng tự động tải về', // 18: Mong muốn
+    'Đã có hiện thực, kinh nghiệm chuyển giao về công nghệ, tự động', // 19: Tiêu chí
+    '-- 01. Cộng tác nội bộ (Chat, Video Call với AI tóm tắt nội dung, Task, Project Managenment, Calendar), -- 02. Hồ sơ khách hàng 360 (lead, deal, contact, payment, sau bán hàng, chat, call center, email), -- 03. Hợp nhất kênh truyền thông khách hàng (social chat, email, SMS, ZNS, call center), -- 04. Chuẩn hoá & tối ưu tỉ lệ chuyển đổi quy trình chốt sale & after sale, -- 05. Quản lý thanh toán chuyên sâu (thanh toán tự động & quản lý thanh toán nhiều lần, công nợ), -- 06. Quy trình quản lý và xuất hoá đơn VAT, -- 07. Đo lường tỉ lệ chuyển đổi chiến dịch quảng cáo & các kênh truyền thông, -- 09. Đồng bộ dữ liệu lên Facebook Dataset tối ưu độ chính xác của quảng cáo & ngân sách, -- 12. AI Agent: tự động hoá với cộng tác của AI, -- 13. Văn phòng không giấy: ban hành quyết định nội bộ, tài liệu cần ký xác nhận với khách hàng', // 20: Giải pháp SYNITY
+    '(Full hệ thống) Giải pháp quản trị tổng thể doanh nghiệp',   // 21: Nhóm GP
+    'Bán hàng, Marketing, CSKH, Vận hành, Nhân sự, Kế toán',       // 22: Bộ phận
+    'Chưa có quy trình rõ ràng',                                    // 23: Có SOP
+    'Rất sẵn sàng',                                                 // 24: Sẵn sàng
+    'Mở rộng quy mô, kiểm soát chi phí, tăng năng suất',           // 25: Kỳ vọng
+    'Tự động hóa, hiệu quả trong vận hành',                        // 26: Mục tiêu
+    '', '', '', '',                                                  // 27-30: CRM (KH chưa điền)
+    '', '', '', '',                                                  // 31-34: Tasks (KH chưa điền)
+    ''                                                               // 35: Sales SOP (KH chưa điền)
   ];
 
   onFormSubmit({ values: sampleValues });

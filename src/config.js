@@ -55,67 +55,40 @@ var COL = {
   SALES_SOP:     35   // Quy trình bán hàng đã chuẩn hóa chưa
 };
 
-// ─── Survey sections for BBCode comment ──────────────────────────────
-// Mỗi section gồm { title, fields: [{ col, label }] }
-// Chỉ render field có giá trị (skip empty)
+// ─── Survey fields for BBCode comment (flat table, full question text) ──
+// Format bắt chước y hệt pinned comment trên Deal 1938.
+// Mỗi field: { col, label } — label = nguyên câu hỏi từ Google Form header.
+// Chỉ render field có giá trị (skip empty).
 
-var SURVEY_SECTIONS = [
-  {
-    title: 'Thông tin doanh nghiệp',
-    fields: [
-      { col: COL.HEADCOUNT,  label: 'Số lượng nhân sự' },
-      { col: COL.INDUSTRY,   label: 'Ngành nghề' },
-      { col: COL.REVENUE,    label: 'Doanh thu TB/năm (tỷ)' }
-    ]
-  },
-  {
-    title: 'Thực trạng & Khó khăn',
-    fields: [
-      { col: COL.PAIN_POINTS,   label: 'Khó khăn lớn nhất' },
-      { col: COL.URGENT_ISSUE,  label: 'Vấn đề cấp bách 3 tháng tới' },
-      { col: COL.CURRENT_TOOLS, label: 'Công cụ/PM đang dùng' },
-      { col: COL.TOOL_LIKES,    label: 'Hài lòng nhất' },
-      { col: COL.TOOL_DISLIKES, label: 'Chưa hài lòng' }
-    ]
-  },
-  {
-    title: 'Nhu cầu & Kỳ vọng',
-    fields: [
-      { col: COL.IMPROVE_WISH,     label: 'Mong muốn cải thiện' },
-      { col: COL.PARTNER_CRITERIA,  label: 'Tiêu chí chọn đối tác CĐS' },
-      { col: COL.SYNITY_SOLUTIONS,  label: 'Giải pháp SYNITY quan tâm' },
-      { col: COL.SOLUTION_GROUP,    label: 'Nhóm giải pháp' },
-      { col: COL.DIGITIZE_DEPTS,    label: 'Bộ phận muốn số hóa' }
-    ]
-  },
-  {
-    title: 'Mức độ sẵn sàng',
-    fields: [
-      { col: COL.HAS_SOP,          label: 'Đã có quy trình chuẩn' },
-      { col: COL.CHANGE_READY,     label: 'Sẵn sàng thay đổi' },
-      { col: COL.EXPECTED_CHANGE,  label: 'Kỳ vọng thay đổi rõ nhất' },
-      { col: COL.DEPLOY_GOAL,      label: 'Mục tiêu triển khai' }
-    ]
-  },
-  {
-    title: 'CRM & Sales',
-    fields: [
-      { col: COL.CRM_CURRENT,  label: 'Quản lý dữ liệu KH hiện tại' },
-      { col: COL.CRM_PROBLEMS, label: 'Vấn đề lớn ở khâu nào' },
-      { col: COL.SALES_TEAM,   label: 'Đội ngũ sales' },
-      { col: COL.CRM_EXPECT,   label: 'Kỳ vọng CRM' },
-      { col: COL.SALES_SOP,    label: 'Quy trình bán hàng đã chuẩn hóa' }
-    ]
-  },
-  {
-    title: 'Quản lý công việc',
-    fields: [
-      { col: COL.TASK_CURRENT,  label: 'Giao việc bằng cách nào' },
-      { col: COL.TASK_PROBLEMS, label: 'Khó khăn lớn nhất QLCV' },
-      { col: COL.MGMT_LEVELS,   label: 'Số cấp quản lý cần theo dõi' },
-      { col: COL.TASK_EXPECT,   label: 'Kỳ vọng QLCV' }
-    ]
-  }
+var SURVEY_FIELDS = [
+  { col: COL.TAX_ID,           label: 'Mã số thuế doanh nghiệp' },
+  { col: COL.COMPANY_WEB,      label: 'Website (hoặc Facebook) công ty' },
+  { col: COL.HEADCOUNT,        label: 'Số lượng nhân sự' },
+  { col: COL.INDUSTRY,         label: 'Ngành nghề' },
+  { col: COL.REVENUE,          label: 'Doanh thu trung bình năm (tỷ/năm)' },
+  { col: COL.PAIN_POINTS,      label: 'Những khó khăn lớn nhất anh chị đang gặp phải trong quá trình vận hành doanh nghiệp là gì?' },
+  { col: COL.URGENT_ISSUE,     label: 'Nếu chỉ chọn một vấn đề cấp bách nhất cần giải quyết trong 3 tháng tới, đó là gì?' },
+  { col: COL.CURRENT_TOOLS,    label: 'Doanh nghiệp đang sử dụng những công cụ/phần mềm nào? (CRM, giao việc, kế toán, CSKH, Marketing…)' },
+  { col: COL.TOOL_LIKES,       label: 'Điều anh chị hài lòng nhất với các công cụ hiện tại?' },
+  { col: COL.TOOL_DISLIKES,    label: 'Điều anh chị chưa hài lòng hoặc cảm thấy còn hạn chế?' },
+  { col: COL.IMPROVE_WISH,     label: 'Anh chị mong muốn hệ thống mới giúp cải thiện điều gì rõ rệt nhất?' },
+  { col: COL.PARTNER_CRITERIA, label: 'Những tiêu chí quan trọng nhất của anh chị khi lựa chọn đơn vị đồng hành chuyển đổi số doanh nghiệp?' },
+  { col: COL.SYNITY_SOLUTIONS, label: 'Anh chị quan tâm đến các giải pháp nào của SYNITY?' },
+  { col: COL.SOLUTION_GROUP,   label: 'Hiện tại anh chị quan tâm đến nhóm giải pháp nào?' },
+  { col: COL.DIGITIZE_DEPTS,   label: 'Anh chị mong muốn số hóa những bộ phận nào?' },
+  { col: COL.HAS_SOP,          label: 'Hiện doanh nghiệp đã có quy trình vận hành chuẩn hay chưa?' },
+  { col: COL.CHANGE_READY,     label: 'Mức độ sẵn sàng thay đổi của đội ngũ nhân sự' },
+  { col: COL.EXPECTED_CHANGE,  label: 'Nếu hệ thống vận hành trơn tru, anh chị kỳ vọng doanh nghiệp sẽ thay đổi rõ nhất ở điểm nào?' },
+  { col: COL.DEPLOY_GOAL,      label: 'Mục tiêu lớn nhất khi triển khai hệ thống tổng thể là gì?' },
+  { col: COL.CRM_CURRENT,      label: 'Hiện tại dữ liệu khách hàng đang được quản lý bằng cách nào?' },
+  { col: COL.CRM_PROBLEMS,     label: 'Doanh nghiệp đang gặp vấn đề lớn ở những khâu nào?' },
+  { col: COL.SALES_TEAM,       label: 'Đội ngũ sales hiện có bao nhiêu người?' },
+  { col: COL.CRM_EXPECT,       label: 'Kỳ vọng lớn nhất khi triển khai CRM là gì?' },
+  { col: COL.TASK_CURRENT,     label: 'Hiện tại doanh nghiệp đang giao việc bằng cách nào?' },
+  { col: COL.TASK_PROBLEMS,    label: 'Khó khăn lớn nhất trong quản lý công việc hiện nay là gì?' },
+  { col: COL.MGMT_LEVELS,      label: 'Doanh nghiệp có bao nhiêu cấp quản lý cần theo dõi tiến độ công việc?' },
+  { col: COL.TASK_EXPECT,      label: 'Kỳ vọng lớn nhất khi áp dụng hệ thống quản lý công việc là gì?' },
+  { col: COL.SALES_SOP,        label: 'Quy trình bán hàng hiện tại của doanh nghiệp đã được chuẩn hóa chưa?' }
 ];
 
 // ─── SOURCE_ID mapping ───────────────────────────────────────────────

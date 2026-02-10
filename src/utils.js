@@ -221,8 +221,12 @@ function normalizeProvince(raw) {
 // ─── BBCode comment builder ──────────────────────────────────────────
 
 /**
- * Tạo BBCode formatted TABLE comment từ survey data cho Bitrix timeline.
- * Bitrix timeline comment hỗ trợ BBCode: [TABLE], [TR], [TH], [TD], [B], [COLOR], [I].
+ * Tạo BBCode TABLE comment cho Bitrix timeline.
+ * Format bắt chước y hệt pinned comment trên Deal 1938:
+ * - Flat table (không nhóm section)
+ * - Câu hỏi đầy đủ từ Google Form header
+ * - Separator row giữa mỗi câu
+ * - "Giải pháp SYNITY" → red bold + xuống dòng
  *
  * @param {string[]} values — Row values từ Google Sheet
  * @param {string} fullName — Họ tên KH
@@ -233,69 +237,47 @@ function normalizeProvince(raw) {
 function buildSurveyBBCode(values, fullName, companyName, timestamp) {
   var bb = '';
 
-  // ── Title ──
+  // Title
   bb += '[B]📋 KẾT QUẢ KHẢO SÁT NHU CẦU[/B]\n';
   bb += '[I]' + (fullName || '') + ' — ' + (companyName || '') + '[/I]\n';
   bb += '[I]Ngày: ' + (timestamp || '') + '[/I]\n\n';
 
-  // ── Table ──
   bb += '[TABLE]';
 
   // Header row
   bb += '[TR]';
-  bb += '[TH][COLOR=#0055aa]Nội dung khảo sát[/COLOR][/TH]';
+  bb += '[TH][COLOR=#0055aa]Nội dung trường thông tin khảo sát[/COLOR][/TH]';
   bb += '[TH][COLOR=#0055aa]Câu trả lời [COLOR=#FFFFFF]..........................................................................[/COLOR][/COLOR][/TH]';
   bb += '[/TR]';
 
-  for (var s = 0; s < SURVEY_SECTIONS.length; s++) {
-    var section = SURVEY_SECTIONS[s];
+  for (var i = 0; i < SURVEY_FIELDS.length; i++) {
+    var field = SURVEY_FIELDS[i];
+    var val = cleanStr(values[field.col] || '');
 
-    // Check if section has any non-empty field
-    var hasContent = false;
-    for (var f = 0; f < section.fields.length; f++) {
-      if (cleanStr(values[section.fields[f].col] || '')) { hasContent = true; break; }
+    // Skip câu hỏi không có câu trả lời
+    if (!val) continue;
+
+    // Style cho value
+    var vStart = '';
+    var vEnd = '';
+
+    // Special: "Giải pháp SYNITY quan tâm" → red bold + xuống dòng
+    if (field.col === COL.SYNITY_SOLUTIONS && val) {
+      val = val.replace(/, -- /g, '\n\n');
+      vStart = '[B][COLOR=#ff0000]';
+      vEnd = '[/COLOR][/B]';
     }
-    if (!hasContent) continue;
 
-    // Section header row
-    bb += '[TR][TD][B][COLOR=#0055aa]▸ ' + section.title + '[/COLOR][/B][/TD][TD][/TD][/TR]';
-
-    for (var f = 0; f < section.fields.length; f++) {
-      var field = section.fields[f];
-      var val = cleanStr(values[field.col] || '');
-      if (!val) continue;
-
-      // Style cho value
-      var vStart = '';
-      var vEnd = '';
-
-      // Special: "Giải pháp SYNITY quan tâm" → red bold + line breaks
-      if (field.col === COL.SYNITY_SOLUTIONS) {
-        val = val.replace(/, -- /g, '\n\n');
-        vStart = '[B][COLOR=#ff0000]';
-        vEnd = '[/COLOR][/B]';
-      }
-
-      // Data row
-      bb += '[TR]';
-      bb += '[TD][B][COLOR=#555555]' + field.label + '[/COLOR][/B][/TD]';
-      bb += '[TD]' + vStart + val + vEnd + '[/TD]';
-      bb += '[/TR]';
-
-      // Separator row
-      bb += '[TR]';
-      bb += '[TD][COLOR=#cccccc]- - - - - - - - - - - - -[/COLOR][/TD]';
-      bb += '[TD][COLOR=#cccccc]- - - - - - - - - - - - - - - - - - - - - - - - - - - - - -[/COLOR][/TD]';
-      bb += '[/TR]';
-    }
-  }
-
-  // Nguồn row
-  var sourceVal = cleanStr(values[COL.SOURCE] || '');
-  if (sourceVal) {
+    // Data row
     bb += '[TR]';
-    bb += '[TD][B][COLOR=#555555]Nguồn[/COLOR][/B][/TD]';
-    bb += '[TD]' + sourceVal + '[/TD]';
+    bb += '[TD][B][COLOR=#555555]' + field.label + '[/COLOR][/B][/TD]';
+    bb += '[TD]' + vStart + val + vEnd + '[/TD]';
+    bb += '[/TR]';
+
+    // Separator row
+    bb += '[TR]';
+    bb += '[TD][COLOR=#cccccc]- - - - - - - - - - - - -[/COLOR][/TD]';
+    bb += '[TD][COLOR=#cccccc]- - - - - - - - - - - - - - - - - - - - - - - - - - - - - -[/COLOR][/TD]';
     bb += '[/TR]';
   }
 
