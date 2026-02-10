@@ -1,0 +1,21 @@
+{
+  "name": "synity-gas",
+  "version": "1.0.0",
+  "description": "Google Apps Script: Google Form → Bitrix24 Lead integration for SYNITY",
+  "scripts": {
+    "push": "clasp push",
+    "pull": "clasp pull",
+    "open": "clasp open",
+    "logs": "clasp logs"
+  },
+  "keywords": [
+    "bitrix24",
+    "google-apps-script",
+    "crm"
+  ],
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@google/clasp": "^3.2.0"
+  }
+}

@@ -1,0 +1,9 @@
+# Exclude non-GAS files from clasp push
+node_modules/**
+package.json
+package-lock.json
+README.md
+.git/**
+.gitignore
+.claspignore
+.DS_Store
