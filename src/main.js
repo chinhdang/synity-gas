@@ -3,19 +3,16 @@
  * Core handler: onFormSubmit + full Bitrix24 integration
  *
  * Flow (SOP Bước 02, AR-1):
- *   1. Parse form data (36 columns)
+ *   1. Parse form data (37 columns — 0-35 gốc + col 36 = HONORIFIC ở cột AK)
  *   2. Validate (SĐT required)
  *   3. Normalize phone → +84xxxxxxxxx
- *   4. Match/Create Lead by phone
- *   5. Match/Create Contact (search: phone > email)
+ *   4. Match/Create Lead by phone (+ HONORIFIC)
+ *   5. Match/Create Contact (search: phone > email, + HONORIFIC)
  *   6. Match/Create Company (search: phone[via contact] > MST[via requisite] > website > title)
  *   7. VietQR lookup MST → Create Requisite + Legal Address (skip if found by MST)
  *   8. Link Contact ↔ Company ↔ Lead
  *   9. Post survey data as BBCode timeline comment on Lead
  *  10. Error handling → log to sheet
- *
- * SOP gaps (form thiếu so với SOP yêu cầu):
- *   - HONORIFIC (Lead + Contact): Nhân sự bổ sung thủ công
  */
 
 // ─────────────────────────────────────────────────────────────────────
@@ -239,13 +236,14 @@ function createLead(data) {
 
   if (data.email) fields.EMAIL = [{ VALUE: data.email, VALUE_TYPE: 'WORK' }];
   if (data.post) fields.POST = data.post;
+  if (data.honorific) fields.HONORIFIC = data.honorific;
 
   var res = bitrixCall('crm.lead.add', { fields: fields, params: { REGISTER_SONET_EVENT: 'Y' } });
   return res.result;
 }
 
 /**
- * Cập nhật Lead có sẵn: stage → IN_PROCESS, bổ sung email/post/company.
+ * Cập nhật Lead có sẵn: stage → IN_PROCESS, bổ sung email/post/company/honorific.
  */
 function updateLead(leadId, data) {
   var sourceId = resolveSourceId(data.source);
@@ -257,6 +255,7 @@ function updateLead(leadId, data) {
   if (sourceId) fields.SOURCE_ID = sourceId;
   if (data.email) fields.EMAIL = [{ VALUE: data.email, VALUE_TYPE: 'WORK' }];
   if (data.post) fields.POST = data.post;
+  if (data.honorific) fields.HONORIFIC = data.honorific;
   if (data.companyName) fields.COMPANY_TITLE = data.companyName;
 
   bitrixCall('crm.lead.update', { id: leadId, fields: fields });
@@ -264,8 +263,7 @@ function updateLead(leadId, data) {
 
 /**
  * Tạo Contact mới.
- * SOP: NAME, PHONE, EMAIL, POST required.
- * HONORIFIC: không có trong form → nhân sự bổ sung thủ công.
+ * SOP: NAME, PHONE, EMAIL, POST, HONORIFIC required.
  * @returns {number} Contact ID
  */
 function createContact(data) {
@@ -284,6 +282,7 @@ function createContact(data) {
 
   if (data.email) fields.EMAIL = [{ VALUE: data.email, VALUE_TYPE: 'WORK' }];
   if (data.post) fields.POST = data.post;
+  if (data.honorific) fields.HONORIFIC = data.honorific;
 
   // Facebook cá nhân → WEB field (VALUE_TYPE: FACEBOOK)
   if (data.facebook) {
@@ -411,27 +410,102 @@ function addTimelineComment(leadId, bbcodeContent) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Error logging
+// Channel notification (im.message.add)
 // ─────────────────────────────────────────────────────────────────────
 
-function logError(context, error) {
-  var msg = '[' + new Date().toISOString() + '] ' + context + ': ' + error.message;
-  Logger.log(msg);
+/**
+ * Gửi tin nhắn vào Bitrix Channel khi KH submit form.
+ * Format: BBCode MESSAGE (emoji bullets + survey highlights) + ATTACH footer (CRM links).
+ *
+ * @param {object} data — parsed form data
+ * @param {string[]} values — raw row values từ Google Sheet
+ * @param {number} leadId
+ * @param {number} contactId
+ * @param {number} companyId
+ */
+function sendChannelNotification(data, values, leadId, contactId, companyId) {
+  if (!NOTIFY_CHANNEL_ID) return;
 
-  try {
-    var sheetId = PropertiesService.getScriptProperties().getProperty('ERROR_LOG_SHEET');
-    if (!sheetId) return;
+  var p = BITRIX_PORTAL_URL;
 
-    var ss = SpreadsheetApp.openById(sheetId);
-    var sheet = ss.getSheetByName('Error Log');
-    if (!sheet) {
-      sheet = ss.insertSheet('Error Log');
-      sheet.appendRow(['Timestamp', 'Context', 'Error', 'Stack']);
+  // ── Honorific + display name ──
+  var honorificLabel = cleanStr(values[COL.HONORIFIC] || '');
+  var displayName = (honorificLabel ? honorificLabel + ' ' : '') + (data.fullName || 'N/A');
+
+  // ── Build MESSAGE (BBCode) ──
+  var lines = ['[B]❤️ Khách hàng ' + displayName + ' đã Submit Form![/B]', ''];
+
+  // Info fields with emoji bullets (skip empty)
+  var infoItems = [
+    { emoji: '👤', label: 'Chức vụ', value: data.post },
+    { emoji: '📣', label: 'Nguồn', value: data.source },
+    { emoji: '🏢', label: 'Ngành nghề', value: cleanStr(values[COL.INDUSTRY] || '') },
+    { emoji: '👥', label: 'Nhân sự', value: cleanStr(values[COL.HEADCOUNT] || '') },
+    { emoji: '💰', label: 'Doanh thu/năm', value: cleanStr(values[COL.REVENUE] || '') }
+  ];
+  for (var i = 0; i < infoItems.length; i++) {
+    if (infoItems[i].value) {
+      lines.push(infoItems[i].emoji + ' [B]' + infoItems[i].label + ':[/B] ' + infoItems[i].value);
     }
-    sheet.appendRow([new Date(), context, error.message, error.stack || '']);
-  } catch (e) {
-    Logger.log('Failed to write error log: ' + e.message);
   }
+
+  // Long text fields (full width, italic value)
+  var solutions = cleanStr(values[COL.SYNITY_SOLUTIONS] || '');
+  if (solutions) {
+    if (solutions.length > 200) solutions = solutions.substring(0, 200) + '...';
+    lines.push('');
+    lines.push('📋 [B]Giải pháp quan tâm:[/B]');
+    lines.push('[I]' + solutions + '[/I]');
+  }
+
+  var urgent = cleanStr(values[COL.URGENT_ISSUE] || '');
+  if (urgent) {
+    if (urgent.length > 200) urgent = urgent.substring(0, 200) + '...';
+    lines.push('');
+    lines.push('⚡ [B]Vấn đề cấp bách:[/B]');
+    lines.push('[I]' + urgent + '[/I]');
+  }
+
+  var message = lines.join('\n');
+
+  // ── Build ATTACH (CRM links footer only) ──
+  var linkGrid = [];
+  if (leadId) {
+    linkGrid.push({ NAME: 'Lead:', VALUE: '[URL=' + p + '/crm/lead/details/' + leadId + '/]Lead #' + leadId + '[/URL]', DISPLAY: 'LINE', WIDTH: 170 });
+  }
+  if (contactId) {
+    linkGrid.push({ NAME: 'Contact:', VALUE: '[URL=' + p + '/crm/contact/details/' + contactId + '/]' + (data.fullName || 'Contact #' + contactId) + '[/URL]', DISPLAY: 'LINE', WIDTH: 170 });
+  }
+  if (companyId) {
+    linkGrid.push({ NAME: 'Company:', VALUE: '[URL=' + p + '/crm/company/details/' + companyId + '/]' + (data.companyName || 'Company #' + companyId) + '[/URL]', DISPLAY: 'LINE', WIDTH: 170 });
+  }
+
+  var attach = [
+    { DELIMITER: { SIZE: 200, COLOR: '#eeeeee' } },
+    { GRID: linkGrid }
+  ];
+
+  bitrixCall('im.message.add', {
+    DIALOG_ID: NOTIFY_CHANNEL_ID,
+    MESSAGE: message,
+    ATTACH: attach
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Execution logging — console.log → GAS Executions page
+// Xem tại: https://script.google.com/home/executions
+// Lưu 7 ngày, mỗi execution hiển thị tất cả log của lần chạy đó.
+// ─────────────────────────────────────────────────────────────────────
+
+function logInfo(step, message, detail)  {
+  console.log('[INFO]  ' + step + ' — ' + message + (detail ? ' | ' + detail : ''));
+}
+function logWarn(step, message, detail)  {
+  console.warn('[WARN]  ' + step + ' — ' + message + (detail ? ' | ' + detail : ''));
+}
+function logError(step, message, detail) {
+  console.error('[ERROR] ' + step + ' — ' + message + (detail ? ' | ' + detail : ''));
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -448,26 +522,27 @@ function onFormSubmit(e) {
   try {
     // ── 1. Parse form data ──
     var values = e.values || [];
+    logInfo('start', 'Form submit received', 'values.length=' + values.length);
     var data = parseFormData(values);
+    logInfo('parse', data.fullName + ' / ' + data.phone + ' / ' + data.companyName,
+      JSON.stringify({ honorific: data.honorific, email: data.email, taxId: data.taxId, source: data.source }));
 
     // ── 2. Validate: SĐT bắt buộc ──
     if (!data.phone) {
-      logError('validate', new Error('SĐT trống hoặc không hợp lệ. Row: ' + JSON.stringify(values.slice(0, 5))));
+      logError('validate', 'SĐT trống hoặc không hợp lệ', JSON.stringify(values.slice(0, 5)));
       return;
     }
-
-    Logger.log('Processing: ' + data.fullName + ' / ' + data.phone + ' / ' + data.companyName);
 
     // ── 3. Match / Create Lead ──
     var leadId;
     var existingLead = findLeadByPhone(data.phone);
     if (existingLead) {
       leadId = parseInt(existingLead.ID, 10);
-      Logger.log('Lead found: ' + leadId + ' → updating');
+      logInfo('lead', 'Lead found → updating', 'ID=' + leadId + ', STATUS=' + existingLead.STATUS_ID);
       updateLead(leadId, data);
     } else {
       leadId = createLead(data);
-      Logger.log('Lead created: ' + leadId);
+      logInfo('lead', 'Lead created', 'ID=' + leadId);
     }
 
     // ── 4. Match / Create Contact (phone > email) ──
@@ -477,10 +552,10 @@ function onFormSubmit(e) {
     if (existingContact) {
       contactId = parseInt(existingContact.ID, 10);
       linkedCompanyId = existingContact.COMPANY_ID ? parseInt(existingContact.COMPANY_ID, 10) : null;
-      Logger.log('Contact found: ' + contactId + (linkedCompanyId ? ' (linked Company=' + linkedCompanyId + ')' : ''));
+      logInfo('contact', 'Contact found', 'ID=' + contactId + (linkedCompanyId ? ', linked Company=' + linkedCompanyId : ''));
     } else {
       contactId = createContact(data);
-      Logger.log('Contact created: ' + contactId);
+      logInfo('contact', 'Contact created', 'ID=' + contactId);
     }
 
     // ── 5. Match / Create Company (phone > email > MST > website > title) ──
@@ -491,11 +566,13 @@ function onFormSubmit(e) {
       if (companyResult.company) {
         companyId = parseInt(companyResult.company.ID, 10);
         companyFoundByMST = (companyResult.method === 'mst');
-        Logger.log('Company found (method=' + companyResult.method + '): ' + companyId);
+        logInfo('company', 'Company found (method=' + companyResult.method + ')', 'ID=' + companyId);
       } else if (data.companyName) {
         companyId = createCompany(data);
-        Logger.log('Company created: ' + companyId);
+        logInfo('company', 'Company created', 'ID=' + companyId);
       }
+    } else {
+      logInfo('company', 'Skipped — no company data in form');
     }
 
     // ── 6. VietQR → Requisite + Legal Address (skip if Company found by MST) ──
@@ -504,15 +581,15 @@ function onFormSubmit(e) {
         var vietqr = vietqrLookup(data.taxId);
         if (vietqr) {
           var reqResult = createRequisiteWithAddress(companyId, data.taxId, vietqr);
-          Logger.log('Requisite: ' + reqResult.requisiteId + ', Address: ' + reqResult.addressOk);
+          logInfo('requisite', 'Requisite + Address created', 'ReqID=' + reqResult.requisiteId + ', Address=' + reqResult.addressOk);
         } else {
-          Logger.log('VietQR returned null for MST ' + data.taxId + ' → Requisite skipped');
+          logWarn('requisite', 'VietQR returned null → Requisite skipped', 'MST=' + data.taxId);
         }
       } catch (reqErr) {
-        logError('requisite', reqErr);
+        logError('requisite', reqErr.message, reqErr.stack || '');
       }
     } else if (companyFoundByMST) {
-      Logger.log('Company found by MST → Requisite already exists, skipping creation');
+      logInfo('requisite', 'Skipped — Company found by MST, Requisite already exists');
     }
 
     // ── 7. Link entities ──
@@ -520,20 +597,29 @@ function onFormSubmit(e) {
     if (contactId && companyId) {
       linkContactToCompany(contactId, companyId);
     }
+    logInfo('link', 'Entities linked', 'Lead=' + leadId + ', Contact=' + contactId + ', Company=' + companyId);
 
-    // ── 8. Post survey BBCode to Lead timeline ──
+    // ── 8. Channel notification ──
+    try {
+      sendChannelNotification(data, values, leadId, contactId, companyId);
+      logInfo('notify', 'Channel notification sent to ' + NOTIFY_CHANNEL_ID);
+    } catch (notifyErr) {
+      logWarn('notify', 'Channel notification failed (non-blocking)', notifyErr.message);
+    }
+
+    // ── 9. Post survey BBCode to Lead timeline ──
     try {
       var surveyBBCode = buildSurveyBBCode(values, data.fullName, data.companyName, data.timestamp);
       addTimelineComment(leadId, surveyBBCode);
-      Logger.log('Timeline comment (BBCode) posted to Lead ' + leadId);
+      logInfo('comment', 'Timeline comment posted to Lead ' + leadId);
     } catch (commentErr) {
-      logError('timeline_comment', commentErr);
+      logError('comment', commentErr.message, commentErr.stack || '');
     }
 
-    Logger.log('Done. Lead=' + leadId + ' Contact=' + contactId + ' Company=' + companyId);
+    logInfo('done', 'SUCCESS — Lead=' + leadId + ' Contact=' + contactId + ' Company=' + companyId);
 
   } catch (err) {
-    logError('onFormSubmit', err);
+    logError('onFormSubmit', err.message, err.stack || '');
   }
 }
 
@@ -541,9 +627,11 @@ function onFormSubmit(e) {
  * Parse row values từ Sheet thành structured data object.
  */
 function parseFormData(values) {
+  var honorificRaw = cleanStr(values[COL.HONORIFIC]);
   return {
     timestamp:    cleanStr(values[COL.TIMESTAMP]),
     fullName:     cleanStr(values[COL.FULL_NAME]),
+    honorific:    HONORIFIC_MAP[honorificRaw] || '',  // "Anh" → "HNR_VN_ANH"
     email:        cleanStr(values[COL.EMAIL]),
     phone:        normalizePhone(values[COL.PHONE]),
     facebook:     cleanStr(values[COL.FACEBOOK]),
@@ -613,7 +701,7 @@ function deleteAllTriggers() {
  * Chạy từ GAS editor để test.
  */
 function testFormSubmit() {
-  // Data thật từ Google Sheet row 1 (Hồ Công Thanh)
+  // Data thật từ Google Sheet (Hồ Công Thanh) — 37 cột, HONORIFIC ở cuối (col 36 = AK)
   var sampleValues = [
     '08/02/2026 21:35:16',                                         // 0: Timestamp
     'Hồ Công Thanh',                                                // 1: Họ tên
@@ -644,8 +732,61 @@ function testFormSubmit() {
     'Tự động hóa, hiệu quả trong vận hành',                        // 26: Mục tiêu
     '', '', '', '',                                                  // 27-30: CRM (KH chưa điền)
     '', '', '', '',                                                  // 31-34: Tasks (KH chưa điền)
-    ''                                                               // 35: Sales SOP (KH chưa điền)
+    '',                                                              // 35: Sales SOP
+    'Anh'                                                            // 36: Danh xưng (cột AK)
   ];
 
   onFormSubmit({ values: sampleValues });
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// One-time setup: Add HONORIFIC question to Google Form
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Thêm câu hỏi "Danh xưng" (Anh/Chị) vào Google Form,
+ * chèn sau "Họ tên" (position 1 trong form, tương ứng col 2 trong Sheet).
+ *
+ * ⚠️ CHẠY 1 LẦN DUY NHẤT từ GAS editor. Sau khi chạy:
+ *   - Form sẽ có câu hỏi mới → Sheet tự thêm cột mới
+ *   - Tất cả column index đã được cập nhật trong config.js
+ *   - Các form response MỚI sẽ có 37 cột (thay vì 36)
+ */
+function addHonorificToForm() {
+  var sheetId = PropertiesService.getScriptProperties().getProperty('FORM_SHEET_ID');
+  if (!sheetId) throw new Error('FORM_SHEET_ID not set in Script Properties');
+
+  var ss = SpreadsheetApp.openById(sheetId);
+  var formUrl = ss.getFormUrl();
+  if (!formUrl) throw new Error('No Google Form linked to sheet ' + sheetId);
+
+  var form = FormApp.openByUrl(formUrl);
+
+  // Check if question already exists
+  var items = form.getItems();
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].getTitle() === 'Danh xưng') {
+      Logger.log('Câu hỏi "Danh xưng" đã tồn tại ở position ' + i + '. Không thêm lại.');
+      return;
+    }
+  }
+
+  // Add dropdown question
+  var item = form.addListItem();
+  item.setTitle('Danh xưng')
+    .setHelpText('Chọn danh xưng phù hợp')
+    .setChoices([
+      item.createChoice('Anh'),
+      item.createChoice('Chị')
+    ])
+    .setRequired(true);
+
+  // Move to position 1 (after "Họ tên" at position 0)
+  // moveItem(from, to) — dùng integer index, không dùng Item object
+  var fromIndex = form.getItems().length - 1;  // item vừa thêm nằm cuối
+  form.moveItem(fromIndex, 1);
+
+  Logger.log('✅ Câu hỏi "Danh xưng" đã được thêm vào form ở position 1.');
+  Logger.log('Form URL: ' + formUrl);
+  Logger.log('⚠️ Kiểm tra Google Sheet: cột mới "Danh xưng" phải nằm ở cột C (sau Họ tên).');
 }

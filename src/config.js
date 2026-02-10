@@ -26,7 +26,7 @@ var COL = {
   TAX_ID:        8,   // Mã số thuế doanh nghiệp
   COMPANY_WEB:   9,   // Website (hoặc Facebook) công ty
 
-  // ── C: Survey → Lead comment (HTML) ──
+  // ── C: Survey → Lead comment (BBCode) ──
   HEADCOUNT:     10,  // Số lượng nhân sự
   INDUSTRY:      11,  // Ngành nghề
   REVENUE:       12,  // Doanh thu trung bình năm (tỷ/năm)
@@ -52,7 +52,10 @@ var COL = {
   TASK_PROBLEMS: 32,  // Khó khăn lớn nhất quản lý công việc
   MGMT_LEVELS:   33,  // Bao nhiêu cấp quản lý cần theo dõi
   TASK_EXPECT:   34,  // Kỳ vọng lớn nhất khi áp dụng QLCV
-  SALES_SOP:     35   // Quy trình bán hàng đã chuẩn hóa chưa
+  SALES_SOP:     35,  // Quy trình bán hàng đã chuẩn hóa chưa
+
+  // ── D: Thêm sau (Google Sheet tự thêm cột cuối) ──
+  HONORIFIC:     36   // Danh xưng (Anh/Chị) — cột AK trong Sheet
 };
 
 // ─── Survey fields for BBCode comment (flat table, full question text) ──
@@ -91,8 +94,16 @@ var SURVEY_FIELDS = [
   { col: COL.SALES_SOP,        label: 'Quy trình bán hàng hiện tại của doanh nghiệp đã được chuẩn hóa chưa?' }
 ];
 
+// ─── HONORIFIC mapping ──────────────────────────────────────────────
+// Form col 2: "Danh xưng" → Bitrix HONORIFIC (STATUS_ID)
+
+var HONORIFIC_MAP = {
+  'Anh': 'HNR_VN_ANH',
+  'Chị': 'HNR_VN_CHI'
+};
+
 // ─── SOURCE_ID mapping ───────────────────────────────────────────────
-// Form col 6: "Anh chị biết đến SYNITY từ đâu?" → Bitrix SOURCE_ID
+// Form col 7: "Anh chị biết đến SYNITY từ đâu?" → Bitrix SOURCE_ID
 
 var SOURCE_MAP = {
   'Được giới thiệu':  'RECOMMENDATION',
@@ -139,3 +150,10 @@ var ADDRESS_ENTITY_TYPE_ID = 8; // Requisite (parent of Address)
 // ─── VietQR API ─────────────────────────────────────────────────────
 
 var VIETQR_API_URL = 'https://api.vietqr.io/v2/business/';
+
+// ─── Channel notification ───────────────────────────────────────────
+// Gửi tin nhắn vào Bitrix Channel khi KH submit form.
+// DIALOG_ID: "chatXXX" — ID của Channel/Group Chat nhận thông báo.
+
+var NOTIFY_CHANNEL_ID = 'chat2732';
+var BITRIX_PORTAL_URL = 'https://tamgiac.bitrix24.com';
