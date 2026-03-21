@@ -127,7 +127,7 @@ var CONTACT_DEFAULTS = {
   SOURCE_ID: 'WEB',
   OPENED: 'Y',
   TYPE_ID: 'CLIENT',
-  UF_CRM_CONTACT_LIFECYCLE_STAGE: '48'  // SQL — Sales Qualified Lead
+  UF_CRM_C_LIFECYCLE_STAGE: '1160'  // SQL — Sales Qualified Lead
 };
 
 var COMPANY_DEFAULTS = {
